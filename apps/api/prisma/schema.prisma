@@ -1,0 +1,382 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+  INTERN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  CREATED
+  ASSIGNED
+  NOT_STARTED
+  STARTED
+  IN_PROGRESS
+  UNDER_REVIEW
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+enum TaskLinkType {
+  DETAILS
+  SUBMISSION
+}
+
+enum TaskUpdateType {
+  STATUS_CHANGE
+  COMMENT
+  PROGRESS
+  LINK_CHANGE
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  WHATSAPP
+  PUSH
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+enum ReminderType {
+  UPCOMING_24H
+  UPCOMING_3H
+  NOT_STARTED
+  OVERDUE
+  ESCALATION
+}
+
+model Company {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String
+  logoUrl      String?       @map("logo_url")
+  timezone     String        @default("UTC")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  deletedAt    DateTime?     @map("deleted_at")
+
+  users        User[]
+  tasks        Task[]
+  activityLogs ActivityLog[]
+
+  @@map("companies")
+}
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  companyId         String     @map("company_id") @db.Uuid
+  role              Role
+  parentId          String?    @map("parent_id") @db.Uuid
+  name              String
+  email             String     @unique
+  phone             String?
+  whatsappOptIn     Boolean    @default(false) @map("whatsapp_opt_in")
+  emailOptIn        Boolean    @default(true) @map("email_opt_in")
+  passwordHash      String     @map("password_hash")
+  avatarUrl         String?    @map("avatar_url")
+  department        String?
+  designation       String?
+  status            UserStatus @default(ACTIVE)
+  lastLoginAt       DateTime?  @map("last_login_at")
+  twoFactorEnabled  Boolean    @default(false) @map("two_factor_enabled")
+  twoFactorSecret   String?    @map("two_factor_secret")
+  failedLoginCount  Int        @default(0) @map("failed_login_count")
+  lockedUntil       DateTime?  @map("locked_until")
+  resetTokenHash    String?    @map("reset_token_hash")
+  resetTokenExpires DateTime?  @map("reset_token_expires")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+  deletedAt         DateTime?  @map("deleted_at")
+
+  company                Company                 @relation(fields: [companyId], references: [id])
+  parent                 User?                   @relation("UserHierarchy", fields: [parentId], references: [id])
+  subordinates           User[]                  @relation("UserHierarchy")
+  createdTasks           Task[]                  @relation("TaskCreator")
+  assignedTasks          Task[]                  @relation("TaskAssignee")
+  addedLinks             TaskLink[]
+  taskUpdates            TaskUpdate[]
+  uploadedAttachments    Attachment[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
+  deviceTokens           DeviceToken[]
+  refreshTokens          RefreshToken[]
+  activityLogs           ActivityLog[]
+  reminders              Reminder[]
+
+  @@index([companyId])
+  @@index([parentId])
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model Task {
+  id              String       @id @default(uuid()) @db.Uuid
+  companyId       String       @map("company_id") @db.Uuid
+  title           String
+  description     String
+  priority        TaskPriority @default(MEDIUM)
+  status          TaskStatus   @default(NOT_STARTED)
+  progressPercent Int          @default(0) @map("progress_percent")
+  createdBy       String       @map("created_by") @db.Uuid
+  assignedTo      String       @map("assigned_to") @db.Uuid
+  startDate       DateTime     @map("start_date")
+  deadline        DateTime
+  startedAt       DateTime?    @map("started_at")
+  completedAt     DateTime?    @map("completed_at")
+  tags            String[]     @default([])
+  parentTaskId    String?      @map("parent_task_id") @db.Uuid
+  recurrenceRule  String?      @map("recurrence_rule")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+  deletedAt       DateTime?    @map("deleted_at")
+
+  company       Company         @relation(fields: [companyId], references: [id])
+  creator       User            @relation("TaskCreator", fields: [createdBy], references: [id])
+  assignee      User            @relation("TaskAssignee", fields: [assignedTo], references: [id])
+  parentTask    Task?           @relation("TaskSubtasks", fields: [parentTaskId], references: [id])
+  subtasks      Task[]          @relation("TaskSubtasks")
+  links         TaskLink[]
+  updates       TaskUpdate[]
+  checklists    TaskChecklist[]
+  attachments   Attachment[]
+  notifications Notification[]
+  reminders     Reminder[]
+
+  @@index([companyId])
+  @@index([createdBy])
+  @@index([assignedTo])
+  @@index([status])
+  @@index([deadline])
+  @@index([startDate])
+  @@index([companyId, status, deadline])
+  @@map("tasks")
+}
+
+model TaskLink {
+  id        String       @id @default(uuid()) @db.Uuid
+  taskId    String       @map("task_id") @db.Uuid
+  label     String
+  driveUrl  String       @map("drive_url")
+  type      TaskLinkType @default(DETAILS)
+  addedBy   String       @map("added_by") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  deletedAt DateTime?    @map("deleted_at")
+
+  task  Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  adder User @relation(fields: [addedBy], references: [id])
+
+  @@index([taskId])
+  @@index([addedBy])
+  @@map("task_links")
+}
+
+model TaskUpdate {
+  id        String         @id @default(uuid()) @db.Uuid
+  taskId    String         @map("task_id") @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  type      TaskUpdateType
+  oldValue  String?        @map("old_value")
+  newValue  String?        @map("new_value")
+  message   String?
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  deletedAt DateTime?      @map("deleted_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([taskId])
+  @@index([userId])
+  @@map("task_updates")
+}
+
+model TaskChecklist {
+  id        String    @id @default(uuid()) @db.Uuid
+  taskId    String    @map("task_id") @db.Uuid
+  text      String
+  isDone    Boolean   @default(false) @map("is_done")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_checklists")
+}
+
+model Attachment {
+  id         String    @id @default(uuid()) @db.Uuid
+  taskId     String    @map("task_id") @db.Uuid
+  uploadedBy String    @map("uploaded_by") @db.Uuid
+  fileUrl    String    @map("file_url")
+  fileName   String    @map("file_name")
+  size       Int
+  mimeType   String    @map("mime_type")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  task     Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploader User @relation(fields: [uploadedBy], references: [id])
+
+  @@index([taskId])
+  @@index([uploadedBy])
+  @@map("attachments")
+}
+
+model Notification {
+  id             String              @id @default(uuid()) @db.Uuid
+  userId         String              @map("user_id") @db.Uuid
+  taskId         String?             @map("task_id") @db.Uuid
+  type           String
+  title          String
+  body           String
+  channel        NotificationChannel
+  status         NotificationStatus  @default(QUEUED)
+  idempotencyKey String?             @unique @map("idempotency_key")
+  retryCount     Int                 @default(0) @map("retry_count")
+  errorMessage   String?             @map("error_message")
+  sentAt         DateTime?           @map("sent_at")
+  readAt         DateTime?           @map("read_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  deletedAt      DateTime?           @map("deleted_at")
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([taskId])
+  @@index([status])
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  emailEnabled    Boolean   @default(true) @map("email_enabled")
+  whatsappEnabled Boolean   @default(true) @map("whatsapp_enabled")
+  pushEnabled     Boolean   @default(true) @map("push_enabled")
+  quietHoursStart String?   @map("quiet_hours_start")
+  quietHoursEnd   String?   @map("quiet_hours_end")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model DeviceToken {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  token     String         @unique
+  platform  DevicePlatform
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  deletedAt DateTime?      @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  deviceInfo String?   @map("device_info")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model ActivityLog {
+  id         String    @id @default(uuid()) @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  action     String
+  entityType String    @map("entity_type")
+  entityId   String    @map("entity_id")
+  before     Json?
+  after      Json?
+  ipAddress  String?   @map("ip_address")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  company Company @relation(fields: [companyId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+model Reminder {
+  id          String       @id @default(uuid()) @db.Uuid
+  taskId      String       @map("task_id") @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  type        ReminderType
+  scheduledAt DateTime     @map("scheduled_at")
+  sentAt      DateTime?    @map("sent_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  deletedAt   DateTime?    @map("deleted_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@index([userId])
+  @@index([type, scheduledAt])
+  @@map("reminders")
+}

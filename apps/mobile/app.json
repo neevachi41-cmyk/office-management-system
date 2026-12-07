@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "OMS Task Manager",
+    "slug": "oms-task-manager",
+    "version": "1.0.0",
+    "scheme": "oms",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.oms.taskmanager",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to quickly unlock your OMS workspace"
+      }
+    },
+    "android": {
+      "package": "com.oms.taskmanager",
+      "permissions": [
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "RECEIVE_BOOT_COMPLETED"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications",
+      "expo-local-authentication"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  }
+}

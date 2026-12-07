@@ -1,0 +1,37 @@
+name: OMS CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.24.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client & validate schema
+        run: |
+          pnpm --filter @oms/api db:generate
+          pnpm --filter @oms/api exec prisma validate
+
+      - name: Typecheck & Lint
+        run: pnpm typecheck
+
+      - name: Run Unit & Component Tests
+        run: pnpm test
+
+      - name: Build Shared, API & Web
+        run: pnpm build
