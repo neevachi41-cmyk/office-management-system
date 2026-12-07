@@ -33,11 +33,6 @@ export function AdminDashboardPage() {
     queryFn: () => apiClient.getAdminSummary(),
   });
 
-  const { data: activityRes } = useQuery({
-    queryKey: ['dashboard', 'activity'],
-    queryFn: () => apiClient.getActivityFeed({ limit: 12 }),
-  });
-
   if (isLoading || !summaryRes) {
     return <LoadingSkeleton rows={5} />;
   }
@@ -223,34 +218,6 @@ export function AdminDashboardPage() {
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Live Activity Feed */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="mb-3 text-base font-bold text-slate-900 dark:text-white">
-          Live Activity Feed
-        </h2>
-        <div className="space-y-2.5">
-          {(activityRes?.data ?? []).map((log) => (
-            <div
-              key={log.id}
-              className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2 text-xs dark:border-slate-800"
-            >
-              <div>
-                <span className="font-semibold text-slate-900 dark:text-white">
-                  {log.user?.name ?? 'User'}
-                </span>{' '}
-                <span className="text-slate-500">({log.user?.role})</span> —{' '}
-                <span className="font-medium text-blue-600 dark:text-blue-400">
-                  {log.action.replace(/_/g, ' ')}
-                </span>
-              </div>
-              <span className="text-slate-400">
-                {new Date(log.createdAt).toLocaleString()}
-              </span>
-            </div>
-          ))}
         </div>
       </div>
 
